@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Notice, Field } from '../components/ui';
 import { request } from '../lib/api';
 import { moment } from '../lib/format';
@@ -19,6 +19,9 @@ export function Chat({ id, viewerId, partner, initial }: { id: string; viewerId:
   const [page, setPage] = useState(1);
   const [draft, setDraft] = useState('');
   const [pollError, setPollError] = useState('');
+  const historyRef = useRef<HTMLOListElement>(null);
+  const followLatest = useRef(true);
+  const viewportBeforeLoad = useRef<{ top: number; height: number } | null>(null);
   const { pending, error, run } = useMutation();
   const endpoint = `/conversations/${id}/messages`;
   const pageSize = String(initial.pageSize);
@@ -54,10 +57,24 @@ export function Chat({ id, viewerId, partner, initial }: { id: string; viewerId:
     };
   }, [endpoint, pageSize, id]);
 
+  useLayoutEffect(() => {
+    const history = historyRef.current;
+    if (!history) return;
+    const previous = viewportBeforeLoad.current;
+    if (previous) {
+      history.scrollTop = previous.top + history.scrollHeight - previous.height;
+      viewportBeforeLoad.current = null;
+    } else if (followLatest.current) {
+      history.scrollTop = history.scrollHeight;
+    }
+  }, [messages.length, page]);
+
   function loadOlder() {
     const next = page + 1;
     void run(async () => {
       const older = await request<Page<Message>>(href(endpoint, { pageSize, page: String(next) }));
+      const history = historyRef.current;
+      if (history) viewportBeforeLoad.current = { top: history.scrollTop, height: history.scrollHeight };
       setMessages((previous) => mergeMessages(previous, older.items));
       setPage(next);
       setTotal(older.total);
@@ -69,6 +86,7 @@ export function Chat({ id, viewerId, partner, initial }: { id: string; viewerId:
     if (!text) return;
     void run(async () => {
       const message = await request<Message>(endpoint, 'POST', { text });
+      followLatest.current = true;
       setMessages((previous) => mergeMessages(previous, [message]));
       setTotal((previous) => Math.max(previous, messages.length + 1));
       setDraft('');
@@ -77,14 +95,21 @@ export function Chat({ id, viewerId, partner, initial }: { id: string; viewerId:
   return <section className="panel stack">
     {messages.length < total && <div><button type="button" className="button secondary" onClick={loadOlder} disabled={pending}>Xem tin nhắn cũ</button></div>}
     <Notice text={pollError} error />
-    {!messages.length ? <p className="muted">Chưa có tin nhắn trong hội thoại.</p> : <ol className="chat-history" aria-label="Tin nhắn" aria-live="polite">{messages.map((message) => {
+    {!messages.length ? <p className="muted">Chưa có tin nhắn trong hội thoại.</p> : <ol ref={historyRef} className="chat-history" aria-label="Tin nhắn" aria-live="polite" onScroll={({ currentTarget }) => {
+      followLatest.current = currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 24;
+    }}>{messages.map((message) => {
       const own = message.senderId === viewerId;
       return <li key={message.id} className={own ? 'own' : undefined}>
         <strong>{own ? 'Bạn' : partner}</strong><p className="description">{message.text}</p><time dateTime={message.createdAt}>{moment(message.createdAt)}</time>
       </li>;
     })}</ol>}
     <form className="stack compact" onSubmit={send}>
-      <Field name="message" label="Tin nhắn"><textarea value={draft} onChange={(event) => setDraft(event.target.value)} id="message" name="message" maxLength={2000} required placeholder="Viết lời nhắn…" /></Field>
+      <Field name="message" label="Tin nhắn"><textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          if (!pending && draft.trim()) event.currentTarget.form?.requestSubmit();
+        }
+      }} id="message" name="message" maxLength={2000} required placeholder="Viết lời nhắn… (Enter để gửi, Shift+Enter xuống dòng)" /></Field>
       <Notice error text={error} />
       <div><button type="submit" disabled={pending || !draft.trim()}>{pending ? 'Đang xử lý…' : 'Gửi tin nhắn'}</button></div>
     </form>

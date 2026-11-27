@@ -63,7 +63,7 @@ export class ChatService {
     const user = await requireStudent(req);
     const paging = paginate(query);
     const where = memberWhere(user.id);
-    const [items, total] = await db.$transaction([
+    const [items, total] = await Promise.all([
       db.conversation.findMany({
         where, include: includeSeller, orderBy: newestFirst, skip: paging.skip, take: paging.take,
       }),

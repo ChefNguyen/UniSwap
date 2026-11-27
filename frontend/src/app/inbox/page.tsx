@@ -16,7 +16,18 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   const rows = await Promise.all(data.items.map(async (item) => ({ item, summary: await tradeSummary(item.listingId, viewer.id === item.buyerId ? item.sellerId : item.buyerId) })));
   return <>
     <PageHeader title="Hộp thư" />
-    {rows.length ? <div className="record-list">{rows.map(({ item, summary }) => <Link className="panel record" key={item.id} href={`/inbox/${item.id}`}><div className="record-top"><h2>{summary.title}</h2><time dateTime={item.createdAt} className="muted">{moment(item.createdAt)}</time></div><p className="muted">{summary.partner?.displayName ?? 'Người dùng UniSwap'}</p></Link>)}</div> :
+    {rows.length ? <div className="record-list">{rows.map(({ item, summary }) => {
+      const partnerName = summary.partner?.displayName ?? 'Người dùng UniSwap';
+      return <Link className="panel record inbox-row" key={item.id} href={`/inbox/${item.id}`}>
+        <div className="person">
+          <span className="avatar" aria-hidden="true">{partnerName.slice(0, 1).toLocaleUpperCase('vi')}</span>
+          <div className="inbox-row-body">
+            <div className="record-top"><h2>{summary.title}</h2><time dateTime={item.createdAt} className="muted">{moment(item.createdAt)}</time></div>
+            <p className="muted">{partnerName}</p>
+          </div>
+        </div>
+      </Link>;
+    })}</div> :
     <Empty title="Chưa có hội thoại"><p>Mở một tin trên chợ để nhắn tin hỏi người bán.</p><Link className="button secondary" href="/">Về chợ</Link></Empty>}
     <Pagination data={data} to="/inbox" />
   </>;

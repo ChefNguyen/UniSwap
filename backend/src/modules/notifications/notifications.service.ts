@@ -21,7 +21,7 @@ export class NotificationsService {
     if (query.unread !== undefined) {
       where.readAt = query.unread === 'true' || query.unread === true ? null : { not: null };
     }
-    const [items, total] = await db.$transaction([
+    const [items, total] = await Promise.all([
       db.notification.findMany({ where, orderBy: newestFirst, skip: paging.skip, take: paging.take }),
       db.notification.count({ where }),
     ]);

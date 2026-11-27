@@ -17,11 +17,18 @@ import { me } from "../users/profiles";
 
 export function studentEmail(raw: string) {
   const email = raw.trim().toLowerCase();
+  const address = /^[^@\s]+@([a-z0-9-]+(?:\.[a-z0-9-]+)*)$/.exec(email);
+  const domain = address?.[1];
   const domains = (process.env.STUDENT_EMAIL_DOMAINS || "student.example.test")
     .toLowerCase()
     .split(",")
     .map((d) => d.trim());
-  if (!domains.includes(email.split("@")[1]))
+  if (
+    !domain ||
+    !domains.some((allowed) =>
+      allowed.startsWith(".") ? domain.endsWith(allowed) : domain === allowed,
+    )
+  )
     throw new BadRequestException(
       "Vui lòng dùng email thuộc miền sinh viên của trường.",
     );

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { BrandLogo } from '../components/brand';
 import { Icon } from '../components/icons';
 import { request } from '../lib/api';
 import type { Me, Notification, Page } from '../lib/model';
@@ -41,17 +42,30 @@ export function Navigation({ user }: { user: Me | null }) {
   }, [student, user?.id]);
   return <header className="site-header">
     <div className="header-inner">
-      <Link className="brand" href="/"><span className="brand-mark"><Icon name="swap" /></span>UniSwap</Link>
+      <Link className="brand" href="/" aria-label="UniSwap · Về trang chợ"><BrandLogo /></Link>
       <nav className="site-nav" aria-label="Điều hướng chính">
         {links.map((link) => {
           const active = link.href === '/' ? pathname === '/' || pathname.startsWith('/listings/') : pathname.startsWith(link.href);
-          return <Link className={active ? 'active' : ''} key={link.href} href={link.href} aria-current={active ? 'page' : undefined}><Icon name={link.icon} />{link.label}{student && link.href === '/inbox' && unread.messages > 0 && <span className="nav-count" aria-label={`${unread.messages} tin nhắn mới`}>{unread.messages}</span>}</Link>;
+          return <Link className={active ? 'active' : ''} key={link.href} href={link.href} aria-current={active ? 'page' : undefined}>
+            <Icon name={link.icon} width={18} height={18} />
+            <span>{link.label}</span>
+            {student && link.href === '/inbox' && unread.messages > 0 && <span className="nav-count" aria-label={`${unread.messages} tin nhắn mới`}>{unread.messages}</span>}
+          </Link>;
         })}
       </nav>
       <div className="header-actions">
-        {student && <Link href="/notifications" className="icon-button" aria-label={`Thông báo${unread.total > 0 ? ` (${unread.total} chưa đọc)` : ''}`} title="Thông báo"><Icon name="bell" />{unread.total > 0 && <span className="nav-count">{unread.total > 99 ? '99+' : unread.total}</span>}</Link>}
+        {student && <>
+          <Link href="/notifications" className="icon-button" aria-label={`Thông báo${unread.total > 0 ? ` (${unread.total} chưa đọc)` : ''}`} title="Thông báo">
+            <Icon name="bell" width={19} height={19} />
+            {unread.total > 0 && <span className="nav-count">{unread.total > 99 ? '99+' : unread.total}</span>}
+          </Link>
+          <Link href="/me" className="user-pill">
+            <span className="user-pill-avatar" aria-hidden="true">{user.displayName.slice(0, 1).toLocaleUpperCase('vi')}</span>
+            <span className="user-pill-name">{user.displayName}</span>
+          </Link>
+        </>}
         {user?.role === 'ADMIN' && <Link className="button secondary" href="/admin">Quản trị</Link>}
-        {!user && <Link href="/login" className="button secondary">Đăng nhập</Link>}
+        {!user && <Link href="/login" className="button">Đăng nhập</Link>}
       </div>
     </div>
   </header>;

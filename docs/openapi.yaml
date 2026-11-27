@@ -31,7 +31,7 @@ paths:
       operationId: postAuthRegister
       security: []
       x-access: public
-      description: Trả cùng phản hồi khi email đã tồn tại. Kiểm tra miền trường phía server.
+      description: Trả cùng phản hồi khi email đã tồn tại. Máy chủ kiểm tra miền email theo danh sách cấu hình. Mục bắt đầu bằng dấu chấm, chẳng hạn `.edu.vn`, áp dụng cho các miền có hậu tố đó.
       requestBody:
         required: true
         content:

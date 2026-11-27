@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { Suspense } from 'react';
 import campusLamp from '../../../backend/demo-media/lamp.webp';
 import { Empty, ListingGrid, Notice, Pagination } from '../components/ui';
+import { SkeletonMarket } from '../components/skeleton';
 import { Filters, SearchBox, Sort } from '../features/market';
 import { ApiError, connectionError } from '../lib/api';
 import { money } from '../lib/format';
@@ -40,24 +41,26 @@ async function MarketResults({ query }: { query: SearchParams }) {
   const path = href('/listings', query);
   const marketUrl = href('/', query);
   const keyword = getParam(query, 'q');
-  const user = await sessionUser();
   let data: Page<Listing> | undefined;
   let error = '';
   let schools: School[] = [];
   let categories: Category[] = [];
   let followed: string[] | undefined;
-  const results = await Promise.allSettled([
+  const [userResult, listings, schoolList, categoryList] = await Promise.allSettled([
+    sessionUser(),
     serverGet<Page<Listing>>(path),
     serverGet<School[]>('/schools'),
     serverGet<Category[]>('/categories'),
-    user?.role === 'STUDENT' ? serverGet<Saved>('/me/saved') : Promise.resolve(undefined),
   ]);
-  const [listings, schoolList, categoryList, saved] = results;
+  const user = userResult.status === 'fulfilled' ? userResult.value : null;
+  if (user?.role === 'STUDENT') {
+    const saved = await serverGet<Saved>('/me/saved').catch(() => undefined);
+    followed = saved?.categories.map((item) => item.id);
+  }
   if (listings.status === 'fulfilled') data = listings.value;
   else error = listings.reason instanceof ApiError ? listings.reason.message : connectionError;
   if (schoolList.status === 'fulfilled') schools = schoolList.value;
   if (categoryList.status === 'fulfilled') categories = categoryList.value;
-  if (saved.status === 'fulfilled') followed = saved.value?.categories.map((item) => item.id);
   return <div className="market">
     <Filters key={path} query={query} schools={schools} categories={categories} followed={followed} />
     <section aria-labelledby="results">
@@ -97,6 +100,7 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
   return <>
     <section className={isBrowsing ? 'hero' : 'hero hero-compact'}>
       <div className="hero-copy">
+        {isBrowsing && <span className="hero-eyebrow">Trao đổi quanh ký túc xá &amp; giảng đường</span>}
         <h1>Chợ đồ cũ sinh viên</h1>
         {isBrowsing && <p>Tìm giáo trình, đồ ký túc xá và đồ dùng học tập từ sinh viên quanh trường.</p>}
         <SearchBox key={marketUrl} query={query} />
@@ -105,6 +109,6 @@ export default async function MarketPage({ searchParams }: { searchParams: Promi
         <Image src={campusLamp} alt="" loading="eager" sizes="(max-width: 720px) 94vw, 40vw" />
       </div>}
     </section>
-    <Suspense key={marketUrl} fallback={<div className="panel loading detail-body" role="status"><span className="spinner" />Đang tải tin…</div>}><MarketResults query={query} /></Suspense>
+    <Suspense key={marketUrl} fallback={<SkeletonMarket />}><MarketResults query={query} /></Suspense>
   </>;
 }

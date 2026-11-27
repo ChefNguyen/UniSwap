@@ -1,8 +1,8 @@
+import Link from 'next/link';
 import { Empty, PageHeader } from '../../components/ui';
 import { ListingForm } from '../../features/listings';
 import type { Category, School } from '../../lib/model';
 import { requireUser, serverGet } from '../../lib/server';
-import Link from 'next/link';
 
 export const metadata = { title: 'Đăng tin' };
 

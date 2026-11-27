@@ -49,7 +49,8 @@ export async function requireUser(
     throw new UnauthorizedException("Phiên đã hết hạn.");
   if (session.user.status !== "ACTIVE" || !session.user.verifiedAt)
     throw new ForbiddenException("Tài khoản chưa xác thực hoặc đã khóa.");
-  if (touch)
+  const lastActiveMs = session.user.lastActiveAt?.getTime() ?? 0;
+  if (touch && Date.now() - lastActiveMs >= 60_000)
     await tx.user.update({
       where: { id: session.userId },
       data: { lastActiveAt: new Date() },

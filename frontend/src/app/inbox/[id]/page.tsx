@@ -12,10 +12,11 @@ export default async function ConversationPage({ params }: { params: Promise<{ i
   const { id } = await params;
   const viewer = await requireUser(`/inbox/${id}`);
   if (viewer.role !== 'STUDENT') notFound();
-  const initial = await optionalGet<Page<Message>>(`/conversations/${id}/messages`);
-  if (!initial) notFound();
-  const conversation = await findConversation(id);
-  if (!conversation) notFound();
+  const [initial, conversation] = await Promise.all([
+    optionalGet<Page<Message>>(`/conversations/${id}/messages`),
+    findConversation(id),
+  ]);
+  if (!initial || !conversation) notFound();
   const info = await tradeSummary(conversation.listingId, viewer.id === conversation.buyerId ? conversation.sellerId : conversation.buyerId);
   const partner = info.partner?.displayName ?? 'Người dùng UniSwap';
   return <section className="narrow">

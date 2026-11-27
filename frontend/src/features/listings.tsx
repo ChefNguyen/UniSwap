@@ -86,11 +86,21 @@ export function ListingForm({ listing, categories, schools, user }: { listing?: 
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     const form = formData(event);
-    if (photos.length === 0) { setPhotoError('Hãy chọn ít nhất một ảnh.'); return; }
+    const unhandledFiles = form.getAll('photos').filter((file): file is File => file instanceof File && Boolean(file.name));
+    const submissionPhotos = [...photos, ...unhandledFiles.map((file) => ({ key: crypto.randomUUID(), file }))];
+    if (submissionPhotos.length === 0) { setPhotoError('Hãy chọn ít nhất một ảnh.'); return; }
+    if (submissionPhotos.length > 6) { setPhotoError('Mỗi tin có tối đa 6 ảnh.'); return; }
+    const issue = unhandledFiles.map(imageProblem).find(Boolean);
+    if (issue) { setPhotoError(issue); return; }
+    if (unhandledFiles.length) {
+      setPhotos(submissionPhotos);
+      const input = event.currentTarget.elements.namedItem('photos');
+      if (input instanceof HTMLInputElement) input.value = '';
+    }
     setPhotoError('');
     void run(async () => {
       const imageIds: string[] = [];
-      for (const photo of photos) {
+      for (const photo of submissionPhotos) {
         if ('asset' in photo) { imageIds.push(photo.asset.id); continue; }
         const asset = await uploadImage(photo.file, 'LISTING');
         imageIds.push(asset.id);
@@ -107,7 +117,7 @@ export function ListingForm({ listing, categories, schools, user }: { listing?: 
     }, Boolean(listingId));
   }
   return <form className="panel stack" onSubmit={submit}>
-    <Field name="photos" label="Ảnh tin đăng" error={photoError || fields.imageIds}><input id="photos" type="file" multiple accept={imageTypes.join(',')} onChange={choose} disabled={pending} aria-describedby={photoError || fields.imageIds ? 'image-help photos-error' : 'image-help'} /></Field>
+    <Field name="photos" label="Ảnh tin đăng" error={photoError || fields.imageIds}><input id="photos" name="photos" type="file" multiple accept={imageTypes.join(',')} onChange={choose} disabled={pending} aria-describedby={photoError || fields.imageIds ? 'image-help photos-error' : 'image-help'} /></Field>
     <p id="image-help" className="muted">Chọn 1–6 ảnh JPG, PNG hoặc WebP. Mỗi ảnh tối đa 5 MB. Ảnh đầu tiên làm ảnh bìa.</p>
     {photos.length > 0 && <ol className="photo-order" aria-label="Thứ tự ảnh">{photos.map((photo, index) => <li key={photo.key}>
       <PhotoPreview photo={photo} /><span>{index === 0 ? 'Ảnh bìa' : `Ảnh ${index + 1}`}</span>

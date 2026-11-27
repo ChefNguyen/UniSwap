@@ -73,17 +73,19 @@ export async function list(query: Search, owner?: string) {
     query.sort?.startsWith("PRICE_")
       ? [{ price: query.sort === "PRICE_ASC" ? "asc" : "desc" }, { id: "asc" }]
       : [{ createdAt: "desc" }, { id: "asc" }];
-  const total = await db.listing.count({ where });
-  const items =
-    (page - 1) * pageSize >= total
-      ? []
-      : await db.listing.findMany({
+  const skip = (page - 1) * pageSize;
+  const [total, items] = skip > 2_000_000_000
+    ? [await db.listing.count({ where }), []]
+    : await Promise.all([
+        db.listing.count({ where }),
+        db.listing.findMany({
           where,
           include: summaryInclude,
           orderBy,
-          skip: (page - 1) * pageSize,
+          skip,
           take: pageSize,
-        });
+        }),
+      ]);
   return { items: items.map(asSummary), page, pageSize, total };
 }
 const publicWhere: Prisma.ListingWhereInput = {

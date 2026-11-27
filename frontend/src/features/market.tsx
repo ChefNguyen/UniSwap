@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Icon } from '../components/icons';
 import { Field, Notice } from '../components/ui';
 import { conditionNames, type Category, type School } from '../lib/model';
-import { clearMarketFilters, formData, getParam, href, value, type SearchParams } from '../lib/query';
+import { clearMarketFilters, formData, getParam, href, marketFilterKeys, value, type SearchParams } from '../lib/query';
 import { Toggle } from './toggle';
 
 export function SearchBox({ query }: { query: SearchParams }) {
@@ -21,6 +21,7 @@ export function Filters({ query, schools, categories, followed }: { query: Searc
   const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState('');
   const [category, setCategory] = useState(getParam(query, 'categoryId'));
+  const activeCount = marketFilterKeys.filter((key) => Boolean(getParam(query, key))).length;
   useEffect(() => {
     const media = window.matchMedia('(min-width: 721px)');
     function update() { setExpanded(media.matches); }
@@ -41,7 +42,11 @@ export function Filters({ query, schools, categories, followed }: { query: Searc
     router.push(href('/', { ...query, ...filters, page: '' }));
   }
   return <details className="filters panel" open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
-    <summary><Icon name="filter" />Bộ lọc</summary>
+    <summary>
+      <Icon name="filter" width={18} height={18} />
+      <span>Bộ lọc</span>
+      {activeCount > 0 && <span className="filter-badge" aria-label={`${activeCount} bộ lọc đang áp dụng`}>{activeCount}</span>}
+    </summary>
     <form className="stack compact" onSubmit={apply}>
       <Field name="categoryId" label="Danh mục"><select id="categoryId" name="categoryId" value={category} onChange={(event) => setCategory(event.target.value)}>
         <option value="">Tất cả danh mục</option>{categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -49,11 +54,15 @@ export function Filters({ query, schools, categories, followed }: { query: Searc
       <Field name="schoolId" label="Trường"><select id="schoolId" name="schoolId" defaultValue={getParam(query, 'schoolId')}><option value="">Tất cả trường</option>{schools.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
       <Field name="area" label="Khu vực"><input id="area" name="area" maxLength={120} placeholder="Ví dụ KTX A" defaultValue={getParam(query, 'area')} /></Field>
       <Field name="condition" label="Tình trạng"><select id="condition" name="condition" defaultValue={getParam(query, 'condition')}><option value="">Mọi tình trạng</option>{Object.entries(conditionNames).map(([key, title]) => <option value={key} key={key}>{title}</option>)}</select></Field>
-      <Field name="minPrice" label="Giá tối thiểu"><input id="minPrice" name="minPrice" type="number" min={0} max={2000000000} step={1} defaultValue={getParam(query, 'minPrice')} aria-describedby={error ? 'price-error' : undefined} /></Field>
-      <Field name="maxPrice" label="Giá tối đa"><input id="maxPrice" name="maxPrice" type="number" min={0} max={2000000000} step={1} defaultValue={getParam(query, 'maxPrice')} aria-describedby={error ? 'price-error' : undefined} /></Field>
+      <div className="fieldpair">
+        <Field name="minPrice" label="Giá tối thiểu"><input id="minPrice" name="minPrice" type="number" min={0} max={2000000000} step={1} placeholder="0" defaultValue={getParam(query, 'minPrice')} aria-describedby={error ? 'price-error' : undefined} /></Field>
+        <Field name="maxPrice" label="Giá tối đa"><input id="maxPrice" name="maxPrice" type="number" min={0} max={2000000000} step={1} placeholder="Tối đa" defaultValue={getParam(query, 'maxPrice')} aria-describedby={error ? 'price-error' : undefined} /></Field>
+      </div>
       <div id="price-error"><Notice text={error} error /></div>
-      <button type="submit">Áp dụng bộ lọc</button>
-      <Link href={clearMarketFilters(query)}>Xóa bộ lọc</Link>
+      <div className="filter-actions">
+        <button type="submit">Áp dụng bộ lọc</button>
+        <Link className="button secondary" href={clearMarketFilters(query)}>Xóa bộ lọc</Link>
+      </div>
     </form>
     {category && <div className="detail-body">
       {followed ? <Toggle key={category} endpoint={`/me/category-follows/${category}`} active={followed.includes(category)} add="Theo dõi danh mục" remove="Bỏ theo dõi danh mục" /> : <Link href={href('/login', { returnTo: href('/', { ...query, categoryId: category }) })}>Đăng nhập để theo dõi</Link>}
@@ -63,7 +72,10 @@ export function Filters({ query, schools, categories, followed }: { query: Searc
 
 export function Sort({ query }: { query: SearchParams }) {
   const router = useRouter();
-  return <select aria-label="Sắp xếp" value={getParam(query, 'sort') || 'NEWEST'} onChange={(event) => router.push(href('/', { ...query, sort: event.target.value, page: '' }))}>
-    <option value="NEWEST">Mới nhất</option><option value="PRICE_ASC">Giá thấp đến cao</option><option value="PRICE_DESC">Giá cao đến thấp</option>
-  </select>;
+  return <div className="sort-control">
+    <span className="sort-label" aria-hidden="true">Sắp xếp</span>
+    <select aria-label="Sắp xếp" value={getParam(query, 'sort') || 'NEWEST'} onChange={(event) => router.push(href('/', { ...query, sort: event.target.value, page: '' }))}>
+      <option value="NEWEST">Mới nhất</option><option value="PRICE_ASC">Giá thấp đến cao</option><option value="PRICE_DESC">Giá cao đến thấp</option>
+    </select>
+  </div>;
 }
